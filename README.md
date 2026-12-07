@@ -33,6 +33,7 @@ Location Timeline Card is a custom Lovelace card that builds a **timeline–styl
 Requires Home Assistant 2026.10 or newer. On 2026.10 the current location markers don’t have rounded corners yet, this is fixed by updating to 2026.11.
 
 ## Installation (HACS)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=konewka17&repository=timeline_card&category=plugin)
 
 1. Open **HACS → Frontend → ⋮ → Custom repositories**.
 2. Add this repository URL.
