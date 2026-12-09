@@ -16,6 +16,7 @@ const DEFAULT_CONFIG = {
     osm_api_key: null,
     stay_radius_m: 75,
     min_stay_minutes: 10,
+    min_stay_minutes_by_activity: {},
     max_reasonable_speed_kmh: 300,
     theme_mode: "auto",
     map_height_px: 200,

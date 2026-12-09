@@ -119,6 +119,7 @@ The options follow the sections of the visual editor.
 | **Advanced**                |         |              |                                                                                                                                                                         |
 | `stay_radius_m`             | number  | `75`         | Radius (meters) used to detect a stay.                                                                                                                                  |
 | `min_stay_minutes`          | number  | `10`         | Minimum duration (minutes) required to qualify as a stay.                                                                                                               |
+| `min_stay_minutes_by_activity` | object | `{}`        | Minimum stay duration per activity, for a stop between two moves with the same activity. See [Activity icons](#activity-icons).                                        |
 | `max_reasonable_speed_kmh`  | number  | `300`        | Maximum plausible apparent speed (km/h) between GPS points. Removes one-point GPS jumps when the direct path around that point is within the limit. Set `0` to disable. |
 
 ## Per-entity options
@@ -205,6 +206,16 @@ activity_icon_map:
     Cycling: mdi:bike
     "In car": mdi:car
 ```
+
+A short stop in the middle of a walk, such as a dog sniffing at a corner, can count as a stay. `min_stay_minutes_by_activity` sets its own minimum for a stop whose moves before and after have the same activity, so the stop stays part of the move:
+
+```yaml
+min_stay_minutes: 5
+min_stay_minutes_by_activity:
+    Walking: 10
+```
+
+Here a 7-minute stop between two walks is part of the walk, and a 7-minute stop after a drive is a stay.
 
 ## Base map
 

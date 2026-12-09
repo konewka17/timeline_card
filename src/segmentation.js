@@ -2,10 +2,10 @@ import {endOfDay, haversineMeters, resolvePlacesChildEntity, startOfDay, toLatLo
 import {PLACES_CHILD_KEYS, resolveStaySegments} from "./reverse-geocoding.js";
 import {resolveActivities} from "./activity.js";
 
-export function segmentTimeline(points, config, zones) {
+export function segmentTimeline(points, config, zones, activityStates) {
     if (!Array.isArray(points) || points.length === 0) return [];
     const sorted = [...points].sort((a, b) => a.timestamp - b.timestamp);
-    const stays = detectStays(sorted, config);
+    const stays = detectStays(sorted, config, activityStates);
 
     const segments = [];
     let cursor = 0;
@@ -53,9 +53,22 @@ function speedBetweenPoints(a, b) {
     return distanceKm / durationH;
 }
 
-function detectStays(points, config) {
+function detectStays(points, config, activityStates) {
     const stayRadius = Math.max(10, config.stay_radius_m || 75);
     const minStayMs = Math.max(1, config.min_stay_minutes || 10) * 60000;
+    const activityAt = (point) => activityStates.findLast((state) => state.lu * 1000 <= point.timestamp)?.s;
+    // Activity sensors often report Still during the stop itself, so compare the moves around it.
+    const minStayMsAround = (start, end, center) => {
+        let before;
+        for (let index = start - 1; index >= 0 && !before; index -= 1) {
+            if (haversineMeters(center, toLatLon(points[index])) > stayRadius) before = points[index];
+        }
+        const after = points[end + 1];
+        if (!before || !after) return minStayMs;
+        const activity = activityAt(before);
+        const minutes = activity === activityAt(after) && config.min_stay_minutes_by_activity[activity];
+        return minutes ? minutes * 60000 : minStayMs;
+    };
 
     const stays = [];
     let i = 0;
@@ -83,7 +96,7 @@ function detectStays(points, config) {
         }
 
         const duration = points[lastInIndex].timestamp - points[i].timestamp;
-        if (duration >= minStayMs) {
+        if (duration >= minStayMsAround(i, lastInIndex, center)) {
             const radius = maxDistance(center, cluster);
             const nextPoint = points[lastInIndex + 1];
             stays.push({
@@ -237,9 +250,10 @@ export function segmentTracks(history, date, config, hass, onQueueUpdate, previo
         const placesChildStates = Object.fromEntries(PLACES_CHILD_KEYS.map((key) => [key,
             dayStates(resolvePlacesChildEntity(hass, placeEntityId, key))]));
 
-        const baseSegments = segmentTimeline(points, config, zones);
+        const activityStates = dayStates(activityEntityId);
+        const baseSegments = segmentTimeline(points, config, zones, activityStates);
         resolveStaySegments(baseSegments, placeStates, placesChildStates, config.osm_api_key, onQueueUpdate, previousTracks?.[index].segments);
-        const segments = resolveActivities(baseSegments, dayStates(activityEntityId), date, config.activity_icon_map, zones);
+        const segments = resolveActivities(baseSegments, activityStates, date, config.activity_icon_map, zones);
         return {entityId, placeEntityId, activityEntityId, points, segments};
     });
 }
