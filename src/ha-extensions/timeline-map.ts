@@ -11,6 +11,7 @@ import type {
 import {deepEqual} from "../ha-frontend/src/common/util/deep-equal";
 import {floatingMarkerFootprint} from "../ha-frontend/src/components/map/ha-entity-marker";
 import {HaMap, type HaMapEntity} from "../ha-frontend/src/components/map/ha-map";
+import type {Imagery} from "./maplibre-map-engine";
 import type {StyledMapPath} from "./path-style";
 
 const pathBorder = (color: string, width: number) => ({color: hexBlend("#000", color, 30), width});
@@ -45,6 +46,7 @@ export class TimelineMap extends HaMap {
     private _locations: CurrentLocation[] = [];
     private _lastFit?: () => void;
     private _superCreateClusterBubble = this._createClusterBubble;
+    private _imagery: Imagery | null = null;
 
     constructor() {
         super();
@@ -87,6 +89,11 @@ export class TimelineMap extends HaMap {
             this._highlightedStay = null;
         }
         this._drawPaths();
+    }
+
+    public setImagery(imagery: Imagery | null): void {
+        this._imagery = imagery;
+        this._engine?.setImagery(imagery);
     }
 
     public highlightSegment(segment: any): void {
@@ -177,6 +184,12 @@ export class TimelineMap extends HaMap {
             return new (await import("./leaflet-map-engine")).StyledLeafletEngine();
         }
         return new (await import("./maplibre-map-engine")).StyledMapLibreEngine();
+    }
+
+    // HA calls this once a new engine is up, also after falling back to Leaflet.
+    private _updateMapAppearance(): void {
+        super._updateMapAppearance();
+        this._engine?.setImagery(this._imagery);
     }
 
     private _handleEngineFatal(): void {

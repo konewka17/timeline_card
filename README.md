@@ -96,6 +96,8 @@ The options follow the sections of the visual editor.
 | **Map display**             |         |              |                                                                                                                                                                         |
 | `theme_mode`                | string  | `"auto"`     | Map theme: `auto` (follow the HA theme), `light`, or `dark`. As in HA's map card.                                                                                       |
 | `map_style`                 | string  | `"default"`  | Map style, as in HA's map card: `default`, `colorful`, `natural`, `muted`, `gray` or `toner`, or a custom style.                                                        |
+| `satellite_tile_url`        | string  |              | Raster tile URL with `{z}`, `{x}` and `{y}` for satellite imagery. When set, a button switches the map between the map style and the imagery. See [Base map](#base-map). |
+| `satellite_attribution`     | string  |              | Attribution shown with the satellite imagery, as the tile provider requires.                                                                                            |
 | `current_location_marker`   | string  | `"default"`  | With a single entity: `default` shows its current location as a blue dot, `entity` as HA's entity marker. Several entities always use entity markers.                   |
 | `map_height_px`             | number  | `200`        | Height of the map area in pixels. Not used in a panel view.                                                                                                             |
 | `default_zoom`              | number  | `14`         | Maximum zoom level when the map fits itself to a stay or a short track (1–20). Higher is closer.                                                                        |
@@ -208,7 +210,19 @@ activity_icon_map:
 
 ## Base map
 
-The map runs on Home Assistant's own map engine, taken from the Home Assistant frontend: the same vector map styles, controls, markers and clustering as HA's map card, rendered with MapLibre GL. Browsers without WebGL2 get HA's raster fallback through Home Assistant's tile proxy. Nothing is downloaded from a third party beyond what HA's own map loads.
+The map runs on Home Assistant's own map engine, taken from the Home Assistant frontend: the same vector map styles, controls, markers and clustering as HA's map card, rendered with MapLibre GL. Browsers without WebGL2 get HA's raster fallback through Home Assistant's tile proxy. Apart from satellite imagery you configure, nothing is downloaded from a third party beyond what HA's own map loads.
+
+### Satellite imagery
+
+`satellite_tile_url` adds a button to the map that switches to satellite imagery. The imagery goes over the map style, under the paths and the labels, so street and place names stay readable. In the raster fallback for browsers without WebGL2 the labels are part of the base tiles, so the imagery shows without them. The card ships no imagery source: tiles come from the provider you configure, straight from the browser. Check that provider's terms of use before you use it.
+
+```yaml
+type: custom:location-timeline-card
+entities:
+    - person.alice
+satellite_tile_url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+satellite_attribution: Esri, Maxar, Earthstar Geographics
+```
 
 ## Upgrading from v1
 

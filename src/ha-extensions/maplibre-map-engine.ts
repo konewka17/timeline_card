@@ -3,8 +3,47 @@ import type { MapPathHandle } from "../ha-frontend/src/common/map/map-engine";
 import { MapLibreMapEngine } from "../ha-frontend/src/common/map/engines/maplibre-map-engine";
 import { animatePathDash, type PathDash, type StyledMapPath } from "./path-style";
 
+export interface Imagery {
+    tiles: string;
+    attribution?: string;
+}
+
 export class StyledMapLibreEngine extends MapLibreMapEngine {
     private _pathsBeingAdded = new Map<string, StyledMapPath>();
+    private _imagery: Imagery | null = null;
+
+    public setImagery(imagery: Imagery | null): void {
+        if (imagery?.tiles === this._imagery?.tiles) return;
+        this._imagery = imagery;
+        const id = "timeline-imagery";
+        this._removeCustomLayer(id);
+        this._removeCustomSource(id);
+        if (!imagery) return;
+        const source = {
+            type: "raster",
+            tiles: [imagery.tiles],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: imagery.attribution,
+        };
+        const layer: LayerSpecification = { id, type: "raster", source: id };
+        this._customSources.set(id, source);
+        // Style swaps re-insert custom layers in this order; imagery has to stay first.
+        this._customLayers = new Map([[id, layer], ...this._customLayers]);
+        this._whenStyleLoaded(() => {
+            const map = this._map!;
+            // A style swap in flight may already have carried them over from the records above.
+            if (map.getLayer(id)) return;
+            if (!map.getSource(id)) map.addSource(id, source);
+            const above = map
+                .getStyle()
+                .layers.find(
+                    (styleLayer) =>
+                        styleLayer.type === "symbol" || (styleLayer.id !== id && this._customLayers.has(styleLayer.id)),
+                );
+            map.addLayer(layer, above?.id);
+        });
+    }
 
     public addPath(path: StyledMapPath): MapPathHandle {
         if (!this._map) {

@@ -66,6 +66,7 @@ check them.
 | Stay markers with zone icon on the path | cd2dca2 | `timeline-map.ts` |
 | Single entity's current location as a blue dot, `current_location_marker` | #46 | `timeline-map.ts` |
 | `show_zones`: all non-passive zones (HA: zones listed as entities, or `show_all`) | v2 | `timeline-map.ts` |
+| Satellite imagery under the paths and labels, `satellite_tile_url` | #140 | engines, `timeline-map.ts` |
 | `map_height_px` | #28, #36 | card layout |
 | Panel layout: the timeline floats over the map instead of HA's people/zones/devices overview, 420px wide (HA: 360px); a fixed bottom panel up to a card width of 660px (HA: a snap bottom sheet, up to a window width of 600px) | #114 | card layout |
 | Panel layout refits when the floating timeline changes size (HA: only auto-fit, or the selected entity) | #114 | card layout |

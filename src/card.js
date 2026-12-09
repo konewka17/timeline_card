@@ -74,6 +74,7 @@ class TimelineCard extends HTMLElement {
         this._selectedDate = startOfDay(new Date());
         this._resetMapFitMode();
         this._mapCluster = this._config.cluster;
+        this._mapSatellite = false;
         this._mapView?.remove();
         this._mapView = null;
         this._renderEntitySelector(true);
@@ -338,6 +339,9 @@ class TimelineCard extends HTMLElement {
                 <div id="map-buttons">
                   <ha-icon-button id="map-cluster" data-action="toggle-map-cluster" label="Toggle grouping" hidden><ha-icon></ha-icon></ha-icon-button>
                   <ha-icon-button id="map-fit-mode" data-action="update-map-fit-mode"><ha-icon></ha-icon></ha-icon-button>
+                  <ha-icon-button id="map-satellite" data-action="toggle-map-satellite" hidden>
+                    <ha-icon></ha-icon>
+                  </ha-icon-button>
                 </div>
                 <ha-icon-button id="collapse-map" class="map-collapse" data-action="toggle-collapse" hidden>
                   <ha-icon></ha-icon>
@@ -436,6 +440,12 @@ class TimelineCard extends HTMLElement {
         clusterBtn
             .querySelector("ha-icon")
             .setAttribute("icon", this._mapCluster ? "mdi:google-circles-communities" : "mdi:dots-hexagon");
+        const satelliteBtn = this.shadowRoot.getElementById("map-satellite");
+        satelliteBtn.toggleAttribute("hidden", !this._config.satellite_tile_url);
+        satelliteBtn
+            .querySelector("ha-icon")
+            .setAttribute("icon", this._mapSatellite ? "mdi:map-outline" : "mdi:satellite-variant");
+        satelliteBtn.setAttribute("label", this._mapSatellite ? "Switch to map" : "Switch to satellite");
 
         if (this._mapFitMode === "segment") {
             fitToggleBtn.toggleAttribute("hidden", false);
@@ -470,7 +480,14 @@ class TimelineCard extends HTMLElement {
             zoomPosition: this._zoomPosition(), fitPadding: this._overviewPadding(),
         });
         container.append(this._mapView);
+        this._mapView.setImagery(this._mapImagery());
         this._drawMapPaths();
+    }
+
+    _mapImagery() {
+        return this._mapSatellite
+            ? {tiles: this._config.satellite_tile_url, attribution: this._config.satellite_attribution}
+            : null;
     }
 
     _drawMapPaths(live = false) {
@@ -714,6 +731,10 @@ class TimelineCard extends HTMLElement {
             } else if (action === "toggle-map-cluster") {
                 this._mapCluster = !this._mapCluster;
                 if (this._mapView) this._mapView.clusterMarkers = this._mapCluster;
+                this._updateMapFitButton();
+            } else if (action === "toggle-map-satellite") {
+                this._mapSatellite = !this._mapSatellite;
+                this._mapView?.setImagery(this._mapImagery());
                 this._updateMapFitButton();
             } else if (action === "debug") {
                 this._debugLog(JSON.stringify(this._cache.get(formatDate(this._selectedDate))));

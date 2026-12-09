@@ -74,6 +74,8 @@ const schema = (hass, defaults) =>
                                 name: "current_location_marker",
                                 selector: {select: {options: selectOptions(["default", "entity"]), mode: "dropdown"}},
                             },
+                            {name: "satellite_tile_url", selector: {text: {type: "url"}}},
+                            {name: "satellite_attribution", selector: {text: {}}},
                             {name: "map_height_px", selector: {number: {unit_of_measurement: "px"}}},
                             {name: "default_zoom", selector: {number: {min: 1, max: 20, mode: "box"}}},
                             {
