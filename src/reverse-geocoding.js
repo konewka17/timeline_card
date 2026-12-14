@@ -116,7 +116,8 @@ async function processQueue() {
             const waitMs = reverseGeocodingConfig.request_interval_ms - (Date.now() - lastRequestAt);
             if (waitMs > 0) await sleep(waitMs);
 
-            const request = queuedRequests.shift();
+            // Newest first, so the day on screen doesn't wait behind days stepped past.
+            const request = queuedRequests.pop();
             if (!request) continue;
             lastRequestAt = Date.now();
             await resolveQueuedRequest(request, sessionAtStart);
@@ -144,7 +145,7 @@ async function resolveQueuedRequest(request, sessionAtStart) {
 
         if (!response.ok) {
             if (retriesLeft > 0) {
-                queuedRequests.push({...request, retriesLeft: retriesLeft - 1});
+                queuedRequests.unshift({...request, retriesLeft: retriesLeft - 1});
                 return;
             }
         } else {
@@ -157,7 +158,7 @@ async function resolveQueuedRequest(request, sessionAtStart) {
         }
     } catch (error) {
         if (retriesLeft > 0) {
-            queuedRequests.push({...request, retriesLeft: retriesLeft - 1});
+            queuedRequests.unshift({...request, retriesLeft: retriesLeft - 1});
             return;
         }
     }
