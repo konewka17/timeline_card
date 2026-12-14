@@ -80,7 +80,7 @@ entities:
     - person.bob
 ```
 
-When multiple entities are configured, the card renders all tracks on the map and adds a selector bar above the date controls.
+When multiple entities are configured, the card renders all tracks on the map and adds a selector bar above the date controls. Its **All** chip, selected at first, shows every entity with a timeline per entity; picking one entity shows its timeline and highlights its track, or shows only its track with `hide_unselected_on_map`.
 
 ### Panel view
 

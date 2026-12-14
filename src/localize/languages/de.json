@@ -1,6 +1,7 @@
 {
   "card": {
     "labels": {
+      "all": "Alle",
       "previous_day": "Vorheriger Tag",
       "debug": "Debug",
       "pick_date": "Datum auswählen",

@@ -49,6 +49,7 @@ class TimelineCard extends HTMLElement {
         this._rendered = false;
         this._touchStart = null;
         this._activeEntityIndex = 0;
+        this._showAll = true;
         this._collapsed = false;
         this._teardownTimeout = null;
         this._resetMapFitMode();
@@ -70,6 +71,7 @@ class TimelineCard extends HTMLElement {
         }
 
         this._activeEntityIndex = 0;
+        this._showAll = this._config.entities.length > 1;
         this._collapsed = this._config.collapsed !== "none";
         this._selectedDate = startOfDay(new Date());
         this._resetMapFitMode();
@@ -316,8 +318,7 @@ class TimelineCard extends HTMLElement {
             this.shadowRoot.querySelector(".card")?.style.setProperty("--timeline-color", activeEntityColor);
         }
 
-        const activeDayData = this._getCurrentTrackDayData(dayData);
-        this.shadowRoot.getElementById("timeline-body").innerHTML = this._renderTimelineContent(activeDayData);
+        this.shadowRoot.getElementById("timeline-body").innerHTML = this._renderTimelineContent(dayData);
 
         this._attachMapCard();
         this._rendered = true;
@@ -480,7 +481,7 @@ class TimelineCard extends HTMLElement {
         try {
             const tracks = Array.isArray(dayData.tracks) ? dayData.tracks : [];
             this._mapView.setDaySegments(tracks, {
-                activeEntityIndex: this._activeEntityIndex,
+                activeEntityIndices: this._shownEntityIndices(),
                 onTrackClick: (entityIndex) => this._setActiveEntityIndex(entityIndex),
                 colors: this._config.entities.map((entry, index) => getTrackColor(index, entry.color)),
                 hideUnselected: this._config.hide_unselected_on_map,
@@ -516,19 +517,24 @@ class TimelineCard extends HTMLElement {
         }
 
         selectorRow.toggleAttribute("hidden", false);
-        selector.innerHTML = entities
+        const allChip = `
+              <button type="button" style="--entity-track-color:var(--primary-color);" class="entity-chip ${this._showAll ? "active" : ""}" data-action="select-all">
+                <ha-icon class="entity-avatar-icon" icon="mdi:account-group"></ha-icon>
+                <span>${escapeHtml(localize("card.labels.all"))}</span>
+              </button>
+            `;
+        selector.innerHTML = allChip + entities
             .map(({entity: entityId}, index) => {
                 const state = this._hass?.states?.[entityId];
                 const picture = state?.attributes?.entity_picture;
                 const entityDef = this._config.entities[index];
                 const icon = state?.attributes?.icon || "mdi:account-circle";
-                const name = entityDef.name || state?.attributes?.friendly_name || entityId;
-                const escapedName = escapeHtml(name);
+                const escapedName = escapeHtml(this._entityName(index));
                 const escapedPicture = escapeHtml(picture || "");
                 const escapedIcon = escapeHtml(icon);
                 const trackColor = getTrackColor(index, entityDef.color);
                 return `
-              <button type="button" style="--entity-track-color:${trackColor};" class="entity-chip ${index === this._activeEntityIndex ? "active" : ""}" data-action="select-entity" data-entity-index="${index}">
+              <button type="button" style="--entity-track-color:${trackColor};" class="entity-chip ${!this._showAll && index === this._activeEntityIndex ? "active" : ""}" data-action="select-entity" data-entity-index="${index}">
                 ${picture ? `<img src="${escapedPicture}" alt="${escapedName}">` : `<ha-icon class="entity-avatar-icon" icon="${escapedIcon}"></ha-icon>`}
                 <span>${escapedName}</span>
               </button>
@@ -580,7 +586,15 @@ class TimelineCard extends HTMLElement {
         }
 
         try {
-            return renderTimeline(dayData.segments, this._hass?.locale, this._config);
+            return this._shownEntityIndices().map((index) => {
+                const timeline = renderTimeline(dayData.tracks?.[index]?.segments, this._hass?.locale, this._config, index);
+                if (!this._showAll) return timeline;
+                const color = this._config.timeline_use_entity_color
+                    ? `--timeline-color:${getTrackColor(index, this._config.entities[index].color)}` : "";
+                return `<div class="entity-group" style="${color}">
+                  <div class="entity-header">${escapeHtml(this._entityName(index))}</div>${timeline}
+                </div>`;
+            }).join("");
         } catch (err) {
             const message = formatErrorMessage(err);
             this._debugLog(`Timeline render failed: ${err?.stack ?? err}`);
@@ -622,17 +636,31 @@ class TimelineCard extends HTMLElement {
         return this._cache.get(formatDate(this._selectedDate));
     }
 
-    _getCurrentTrackDayData(dayData = this._getCurrentDayData()) {
-        const tracks = Array.isArray(dayData?.tracks) ? dayData.tracks : [];
-        return (tracks[this._activeEntityIndex] || {
-                segments: [], points: [], entityId: null, placeEntityId: null,
-            });
+    _shownEntityIndices() {
+        return this._showAll ? this._config.entities.map((_, index) => index) : [this._activeEntityIndex];
+    }
+
+    _entityName(index) {
+        const {entity: entityId, name} = this._config.entities[index];
+        return name || this._hass?.states?.[entityId]?.attributes?.friendly_name || entityId;
+    }
+
+    _showAllEntities() {
+        if (this._showAll) return;
+        this._showAll = true;
+        if (this._mapFitMode === "segment") {
+            this._resetMapFitMode();
+        }
+        this._renderEntitySelector(true);
+        this._render();
     }
 
     _setActiveEntityIndex(index) {
-        if (!Number.isInteger(index) || index < 0 || index >= this._config.entities.length || index === this._activeEntityIndex) {
+        if (!Number.isInteger(index) || index < 0 || index >= this._config.entities.length
+            || (!this._showAll && index === this._activeEntityIndex)) {
             return;
         }
+        this._showAll = false;
         this._activeEntityIndex = index;
         if (this._mapFitMode === "segment") {
             this._resetMapFitMode();
@@ -673,7 +701,8 @@ class TimelineCard extends HTMLElement {
 
         return this._config.entities
                    .map(({entity: entityId}, index) => {
-                       if (this._config.hide_unselected_on_map && index !== this._activeEntityIndex) return null;
+                       const isActive = this._shownEntityIndices().includes(index);
+                       if (this._config.hide_unselected_on_map && !isActive) return null;
 
                        const state = this._hass?.states?.[entityId];
                        const lat = Number(state?.attributes?.latitude);
@@ -683,7 +712,7 @@ class TimelineCard extends HTMLElement {
                        return {
                            entityIndex: index, entityId, config: this._config.entities[index], point: [lat, lon],
                            color: getTrackColor(index, this._config.entities[index].color),
-                           isActive: index === this._activeEntityIndex,
+                           isActive,
                        };
                    })
                    .filter(Boolean);
@@ -721,6 +750,8 @@ class TimelineCard extends HTMLElement {
                 this._openDatePicker();
             } else if (action === "select-entity") {
                 this._setActiveEntityIndex(Number(target.dataset.entityIndex));
+            } else if (action === "select-all") {
+                this._showAllEntities();
             } else if (action === "toggle-collapse") {
                 this._collapsed = !this._collapsed;
                 this._updateCollapseButtons();
@@ -734,27 +765,23 @@ class TimelineCard extends HTMLElement {
             this._ensureDay(this._selectedDate).then(() => this._render());
         });
 
-        this.shadowRoot.addEventListener("mouseover", (e) => this._onSegmentEvent(e, (idx) => this._handleSegmentHoverStart(idx)),);
-        this.shadowRoot.addEventListener("mouseout", (e) => this._onSegmentEvent(e, (idx) => this._clearHoverHighlight(idx)),);
-        this.shadowRoot.addEventListener("click", (e) => this._onSegmentEvent(e, (idx) => this._handleSegmentClick(idx)),);
+        this.shadowRoot.addEventListener("mouseover", (e) => this._onSegmentEvent(e, (segment) => this._handleSegmentHoverStart(segment)),);
+        this.shadowRoot.addEventListener("mouseout", (e) => this._onSegmentEvent(e, () => this._clearHoverHighlight()),);
+        this.shadowRoot.addEventListener("click", (e) => this._onSegmentEvent(e, (segment, track) => this._handleSegmentClick(segment, track)),);
     }
 
+    // Resolves the timeline entry under the event to its segment and that segment's track.
     _onSegmentEvent(e, callback) {
         const entry = e.target.closest("[data-segment-index]");
         if (!entry || !this.shadowRoot.contains(entry)) return;
         if (entry.contains(e.relatedTarget)) return;
-        callback(Number(entry.dataset.segmentIndex));
+        const track = this._getCurrentDayData()?.tracks?.[Number(entry.dataset.entityIndex)];
+        const segment = track?.segments?.[Number(entry.dataset.segmentIndex)];
+        if (segment) callback(segment, track);
     }
 
-    _handleSegmentHoverStart(segmentIndex) {
-        if (!Number.isInteger(segmentIndex)) return;
-        const dayData = this._getCurrentDayData();
-        const track = this._getCurrentTrackDayData(dayData);
-        if (!track || !Array.isArray(track.segments)) return;
-
-        const segment = track.segments[segmentIndex];
-        if (!segment || !this._mapView) return;
-
+    _handleSegmentHoverStart(segment) {
+        if (!this._mapView) return;
         this._touchStart = null;
         this._mapView.highlightSegment(segment);
     }
@@ -765,15 +792,7 @@ class TimelineCard extends HTMLElement {
         this._mapView.clearHighlight();
     }
 
-    _handleSegmentClick(segmentIndex) {
-        if (!Number.isInteger(segmentIndex)) return;
-        const dayData = this._getCurrentDayData();
-        const track = this._getCurrentTrackDayData(dayData);
-        if (!track || !Array.isArray(track.segments)) return;
-
-        const segment = track.segments[segmentIndex];
-        if (!segment) return;
-
+    _handleSegmentClick(segment, track) {
         this._mapFitMode = "segment";
         this._updateMapFitButton();
         if (segment.type === "stay") {

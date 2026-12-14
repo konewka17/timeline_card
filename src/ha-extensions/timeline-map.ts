@@ -37,7 +37,7 @@ export class TimelineMap extends HaMap {
     private _dayHandles: MapItemHandle[] = [];
     private _highlightHandles: MapItemHandle[] = [];
     private _dayPaths: DayPath[] = [];
-    private _segments: any[] = [];
+    private _markerTracks: {segments: any[]; color: string}[] = [];
     private _highlightedPath: MapLatLng[] = [];
     private _highlightedStay: any = null;
     private _onTrackClick: (entityIndex: number) => void = () => undefined;
@@ -59,7 +59,7 @@ export class TimelineMap extends HaMap {
 
     public setDaySegments(
         tracks: any[],
-        {activeEntityIndex, onTrackClick, colors, hideUnselected, animateHighlightedPath, currentLocations, live}: any,
+        {activeEntityIndices, onTrackClick, colors, hideUnselected, animateHighlightedPath, currentLocations, live}: any,
     ): void {
         this._onTrackClick = onTrackClick;
         this._animateHighlightedPath = animateHighlightedPath;
@@ -67,7 +67,7 @@ export class TimelineMap extends HaMap {
         this._dayPaths = tracks
             .map((track, index) => ({
                 entityIndex: index,
-                isActive: index === activeEntityIndex,
+                isActive: activeEntityIndices.includes(index),
                 points: track.segments.flatMap((segment: any) => {
                     if (segment.type === "stay") return [[segment.center.lat, segment.center.lon]];
                     return segment.points.map((point: any) => point.point);
@@ -75,7 +75,10 @@ export class TimelineMap extends HaMap {
                 color: colors[index],
             }))
             .filter((path) => !hideUnselected || path.isActive);
-        this._segments = tracks[activeEntityIndex]?.segments || [];
+        this._markerTracks = activeEntityIndices.map((index: number) => ({
+            segments: tracks[index]?.segments || [],
+            color: colors[index],
+        }));
         this.requestUpdate();
         if (live && this._pathHandles.length === this._drawnDayPaths.length) {
             this._drawnDayPaths.forEach((path, index) => this._pathHandles[index].update(this._styledDayPath(path)));
@@ -108,7 +111,10 @@ export class TimelineMap extends HaMap {
             this._pendingFit = this._lastFit;
             return;
         }
-        const points = bounds ?? [...(this._activePath?.points ?? []), ...(this.fitZones ? this._focusZonePoints : [])];
+        const points = bounds ?? [
+            ...this._dayPaths.filter((path) => path.isActive).flatMap((path) => path.points),
+            ...(this.fitZones ? this._focusZonePoints : []),
+        ];
         if (!points.length) {
             this.setView([this._config.latitude, this._config.longitude], this.zoom);
             return;
@@ -138,10 +144,6 @@ export class TimelineMap extends HaMap {
         if (!deepEqual(entities, this.entities)) {
             this.entities = entities as HaMapEntity[];
         }
-    }
-
-    private get _activePath(): DayPath | undefined {
-        return this._dayPaths.find((path) => path.isActive);
     }
 
     private get _showsDot(): boolean {
@@ -248,15 +250,16 @@ export class TimelineMap extends HaMap {
         this._dayHandles.forEach((handle) => handle.remove());
         this._dayHandles = [];
 
-        const activeColor = this._activePath?.color ?? "var(--primary-color)";
-        this._segments
-            .filter((segment) => segment.type === "stay")
-            .forEach((stay) => {
-                const element = createStayMarker(stay.zoneIcon, 14, activeColor);
-                this._dayHandles.push(
-                    engine.addMarker(element, [stay.center.lat, stay.center.lon], {size: [22, 22], interactive: false}),
-                );
-            });
+        this._markerTracks.forEach(({segments, color}) => {
+            segments
+                .filter((segment) => segment.type === "stay")
+                .forEach((stay) => {
+                    const element = createStayMarker(stay.zoneIcon, 14, color);
+                    this._dayHandles.push(
+                        engine.addMarker(element, [stay.center.lat, stay.center.lon], {size: [22, 22], interactive: false}),
+                    );
+                });
+        });
 
         if (this._showsDot) {
             this._dayHandles.push(
