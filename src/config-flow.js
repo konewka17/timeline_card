@@ -159,6 +159,15 @@ const schema = (hass, defaults) =>
                             {name: "max_reasonable_speed_kmh", selector: {number: {min: 0, step: 1, mode: "box"}}},
                         ],
                     },
+                    {
+                        name: "min_stay_minutes_by_activity",
+                        selector: {
+                            object: {
+                                keySchema: {selector: {text: {}}},
+                                valueSchema: {selector: {number: {min: 1, step: 1, mode: "box"}}},
+                            },
+                        },
+                    },
                 ],
             },
         ],
