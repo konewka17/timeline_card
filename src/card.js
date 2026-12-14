@@ -627,12 +627,8 @@ class TimelineCard extends HTMLElement {
             });
     }
 
-    // Address lookups land one at a time; redrawing the map for each makes it flash.
     _refreshTimeline() {
-        this._timelineRefresh ??= requestAnimationFrame(() => {
-            this._timelineRefresh = null;
-            this.shadowRoot.getElementById("timeline-body").innerHTML = this._renderTimelineContent(this._getCurrentTrackDayData());
-        });
+        this.shadowRoot.getElementById("timeline-body").innerHTML = this._renderTimelineContent(this._getCurrentTrackDayData());
     }
 
     _setActiveEntityIndex(index) {
