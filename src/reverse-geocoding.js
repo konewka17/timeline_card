@@ -116,7 +116,6 @@ async function processQueue() {
             const waitMs = reverseGeocodingConfig.request_interval_ms - (Date.now() - lastRequestAt);
             if (waitMs > 0) await sleep(waitMs);
 
-            // Newest first, so the day on screen doesn't wait behind days stepped past.
             const request = queuedRequests.pop();
             if (!request) continue;
             lastRequestAt = Date.now();
