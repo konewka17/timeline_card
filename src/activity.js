@@ -50,18 +50,19 @@ export function resolveActivities(segments, activityStates, date, activityIconMa
         }
 
         // Rebuild full segments from each group
+        const drawnGroups = activityGroups.filter((group) => group.endIndex > group.startIndex);
         const splitSegments = [];
-        for (const group of activityGroups) {
+        for (const [groupIndex, group] of drawnGroups.entries()) {
             const groupPoints = segment.points.slice(group.startIndex, group.endIndex + 1);
-            if (groupPoints.length < 2) continue;
 
             let distance = 0;
             for (let k = 1; k < groupPoints.length; k++) {
                 distance += haversineMeters(toLatLon(groupPoints[k - 1]), toLatLon(groupPoints[k]));
             }
 
-            const start = groupPoints[0].timestamp;
-            const end = groupPoints[groupPoints.length - 1].timestamp;
+            // The move's own bounds come from the stays around it; its first point belongs to the previous stay.
+            const start = groupIndex === 0 ? segment.start : groupPoints[0].timestamp;
+            const end = groupIndex === drawnGroups.length - 1 ? segment.end : groupPoints[groupPoints.length - 1].timestamp;
 
             const newSegment = {
                 type: "move", start, end, durationMs: end - start, distanceM: distance, points: groupPoints,

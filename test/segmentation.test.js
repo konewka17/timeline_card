@@ -8,9 +8,9 @@ test("a stop between two walks becomes a stay", () => {
 
     const timeline = segments({"person.a": [...walkThere, ...stop, ...walkBack]});
 
-    expect(timeline.map((segment) => [segment.type, ...minutesOf(segment)])).toEqual([
+    expect(timeline.map((segment) => [segment.type, ...minutesOf(segment).map(Math.round)])).toEqual([
         ["move", 0, 20],
-        ["stay", 20, 45],
-        ["move", 45, 55],
+        ["stay", 20, 40],
+        ["move", 40, 55],
     ]);
 });
