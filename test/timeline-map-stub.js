@@ -6,6 +6,7 @@ class TimelineMapStub extends HTMLElement {
     fitTo = vi.fn();
     highlightSegment = vi.fn();
     clearHighlight = vi.fn();
+    setImagery = vi.fn();
 }
 
 customElements.define("timeline-map", TimelineMapStub);
