@@ -5,7 +5,7 @@ import {resolveActivities} from "./activity.js";
 export function segmentTimeline(points, config, zones) {
     if (!Array.isArray(points) || points.length === 0) return [];
     const sorted = [...points].sort((a, b) => a.timestamp - b.timestamp);
-    const stays = detectStays(sorted, config);
+    const stays = mergeAdjacentStays(detectStays(sorted, config), config);
 
     const segments = [];
     let cursor = 0;
@@ -96,6 +96,31 @@ function detectStays(points, config) {
         }
     }
     return stays;
+}
+
+// A walk around a park, or a GPS drift at home, can leave two stops back to back with no move between them.
+function mergeAdjacentStays(stays, config) {
+    const mergeDistance = 2 * Math.max(10, config.stay_radius_m || 75);
+    const merged = [];
+    for (const stay of stays) {
+        const previous = merged.at(-1);
+        if (!previous || previous.endIndex + 1 !== stay.startIndex
+            || haversineMeters(previous.center, stay.center) > mergeDistance) {
+            merged.push(stay);
+            continue;
+        }
+        const [before, after] = [previous.endIndex - previous.startIndex + 1, stay.endIndex - stay.startIndex + 1];
+        const center = {
+            lat: (previous.center.lat * before + stay.center.lat * after) / (before + after),
+            lon: (previous.center.lon * before + stay.center.lon * after) / (before + after),
+        };
+        merged[merged.length - 1] = {
+            ...previous, endIndex: stay.endIndex, end: stay.end, center,
+            radius: Math.max(previous.radius + haversineMeters(center, previous.center),
+                stay.radius + haversineMeters(center, stay.center)),
+        };
+    }
+    return merged;
 }
 
 function meanCenter(cluster) {
