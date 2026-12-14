@@ -227,8 +227,11 @@ export function segmentTracks(history, date, config, hass, onQueueUpdate, previo
 
     return config.entities.map((entry, index) => {
         const entityId = entry.entity;
-        const rawPoints = dayStates(entityId).map((state) => toPoint(state)).filter(Boolean)
-                                             .filter((p) => p.point[0] !== 0 || p.point[1] !== 0);
+        const maxAccuracy = config.max_gps_accuracy_m;
+        const rawPoints = dayStates(entityId)
+            .filter((state) => !maxAccuracy || !(state.a?.gps_accuracy > maxAccuracy))
+            .map((state) => toPoint(state)).filter(Boolean)
+            .filter((p) => p.point[0] !== 0 || p.point[1] !== 0);
         const points = filterSpeedOutliers(rawPoints, config.max_reasonable_speed_kmh);
 
         const placeEntityId = entry.places_entity || null;
