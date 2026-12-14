@@ -31,22 +31,26 @@ const haOwnElements = {
     },
 };
 
+export const haFrontendPlugins = [
+    replace({
+        include: "src/ha-frontend/**",
+        preventAssignment: true,
+        values: {
+            __STATIC_PATH__: JSON.stringify("/static/"),
+            __DEMO__: "false",
+            // HA's build sets these at build time; ours takes them from the running instance and this bundle.
+            __VERSION__: 'document.querySelector("home-assistant").hass.config.version',
+            __MAPLIBRE_WORKER_URL__: `URL.createObjectURL(new Blob([${JSON.stringify(maplibreWorker)}], {type: "text/javascript"}))`,
+        },
+    }),
+    haOwnElements,
+];
+
 export default [
     {
         input: "src/card.js",
         plugins: [
-            replace({
-                include: "src/ha-frontend/**",
-                preventAssignment: true,
-                values: {
-                    __STATIC_PATH__: JSON.stringify("/static/"),
-                    __DEMO__: "false",
-                    // HA's build sets these at build time; ours takes them from the running instance and this bundle.
-                    __VERSION__: 'document.querySelector("home-assistant").hass.config.version',
-                    __MAPLIBRE_WORKER_URL__: `URL.createObjectURL(new Blob([${JSON.stringify(maplibreWorker)}], {type: "text/javascript"}))`,
-                },
-            }),
-            haOwnElements,
+            ...haFrontendPlugins,
             nodeResolve({extensions: [".js", ".ts"]}),
             esbuild({include: /\.ts$/, target: "es2022"}),
             commonjs(),
