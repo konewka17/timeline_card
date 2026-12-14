@@ -140,7 +140,10 @@ const schema = (hass, defaults) =>
                 title: "Location names",
                 icon: "mdi:map-marker-question-outline",
                 flatten: true,
-                schema: [{name: "osm_api_key", selector: {text: {type: "email"}}}],
+                schema: [
+                    {name: "google_places", selector: {boolean: {}}},
+                    {name: "osm_api_key", selector: {text: {type: "email"}}},
+                ],
             },
             {
                 type: "expandable",

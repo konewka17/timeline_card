@@ -238,7 +238,10 @@ export function segmentTracks(history, date, config, hass, onQueueUpdate, previo
             dayStates(resolvePlacesChildEntity(hass, placeEntityId, key))]));
 
         const baseSegments = segmentTimeline(points, config, zones);
-        resolveStaySegments(baseSegments, placeStates, placesChildStates, config.osm_api_key, onQueueUpdate, previousTracks?.[index].segments);
+        resolveStaySegments(
+            baseSegments, placeStates, placesChildStates, config.osm_api_key, onQueueUpdate,
+            previousTracks?.[index].segments, config.google_places ? hass : null,
+        );
         const segments = resolveActivities(baseSegments, dayStates(activityEntityId), date, config.activity_icon_map, zones);
         return {entityId, placeEntityId, activityEntityId, points, segments};
     });

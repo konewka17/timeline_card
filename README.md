@@ -115,6 +115,7 @@ The options follow the sections of the visual editor.
 | `timeline_use_entity_color` | boolean | `false`      | Use the active entity track color for the timeline spine/dots/text instead of always using HA `--primary-color`.                                                        |
 | `activity_icon_map`         | object  | `{}`         | Icons per activity, for entities with an `activity_entity`. See [Activity icons](#activity-icons).                                                                      |
 | **Location names**          |         |              | see [Reverse Geocoding](#reverse-geocoding) below                                                                                                                       |
+| `google_places`             | boolean | `false`      | Name stays outside zones by the nearest Google place, through the [Google Places integration](https://github.com/gaborbernat/ha-google-places). See [Reverse Geocoding](#reverse-geocoding). |
 | `osm_api_key`               | string  | `null`       | Optional OSM Nominatim email address (used as API key) for reverse geocoding fallback.                                                                                  |
 | **Advanced**                |         |              |                                                                                                                                                                         |
 | `stay_radius_m`             | number  | `75`         | Radius (meters) used to detect a stay.                                                                                                                                  |
@@ -189,6 +190,12 @@ osm_api_key: me@example.com
 ```
 
 If `osm_api_key` is not set, unresolved stays remain **Unknown location**.
+
+OpenStreetMap often knows only the street address, so a park visit or a shop stop shows up as a house number. With
+the [Google Places integration](https://github.com/gaborbernat/ha-google-places) installed, set `google_places: true`
+to name each stay outside a zone by the nearest Google place first. The API key stays in Home Assistant: the card asks
+the integration over the websocket and never sees it. When Google finds nothing nearby, or the integration is missing,
+the stay falls back to the sources above.
 
 ## Activity icons
 

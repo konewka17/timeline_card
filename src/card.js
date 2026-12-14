@@ -14,6 +14,7 @@ import {localize} from "./localize/localize.js";
 const DEFAULT_CONFIG = {
     entities: [],
     osm_api_key: null,
+    google_places: false,
     stay_radius_m: 75,
     min_stay_minutes: 10,
     max_reasonable_speed_kmh: 300,
