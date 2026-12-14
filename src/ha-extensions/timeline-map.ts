@@ -12,6 +12,7 @@ import {deepEqual} from "../ha-frontend/src/common/util/deep-equal";
 import {floatingMarkerFootprint} from "../ha-frontend/src/components/map/ha-entity-marker";
 import {HaMap, type HaMapEntity} from "../ha-frontend/src/components/map/ha-map";
 import type {StyledMapPath} from "./path-style";
+import {haversineMeters} from "../utils.js";
 
 const pathBorder = (color: string, width: number) => ({color: hexBlend("#000", color, 30), width});
 
@@ -258,6 +259,15 @@ export class TimelineMap extends HaMap {
                 );
             });
 
+        this._segments
+            .filter((segment) => segment.type === "move")
+            .map((move) => travelDirection(move.points.map(({point}: {point: MapLatLng}) => point)))
+            .filter((direction) => direction !== null)
+            .forEach(({location, degrees}) => {
+                const element = createDirectionArrow(degrees, activeColor);
+                this._dayHandles.push(engine.addMarker(element, location, {size: [18, 18], interactive: false}));
+            });
+
         if (this._showsDot) {
             this._dayHandles.push(
                 engine.addMarker(createCurrentLocationDot(), this._locations[0].point, {
@@ -342,6 +352,34 @@ function createStayMarker(zoneIcon: string | undefined, iconSize: number, color:
         `box-sizing: border-box; background-color: ${color}; border-radius: 50%; border: 2px solid color-mix(in srgb, black 30%, ${color}); display: flex; align-items: center; justify-content: center;`,
     );
     return iconDiv;
+}
+
+// Halfway along a trip, pointing the way it went. The bearing spans the middle fifth of the trip so one jittery GPS
+// point cannot flip it; the map is always north-up, so it maps straight onto a screen rotation.
+export function travelDirection(points: MapLatLng[]): {location: MapLatLng; degrees: number} | null {
+    const lengths = [0];
+    for (let index = 1; index < points.length; index += 1) {
+        const [from, to] = [points[index - 1], points[index]];
+        lengths.push(lengths[index - 1] + haversineMeters({lat: from[0], lon: from[1]}, {lat: to[0], lon: to[1]}));
+    }
+    const total = lengths[lengths.length - 1];
+    if (!total) return null;
+    const pointAt = (fraction: number): MapLatLng => {
+        const index = lengths.findIndex((length) => length >= total * fraction);
+        const [from, to] = [points[index - 1], points[index]];
+        const share = (total * fraction - lengths[index - 1]) / (lengths[index] - lengths[index - 1]);
+        return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+    };
+    const [before, location, after] = [0.4, 0.5, 0.6].map(pointAt);
+    const east = (after[1] - before[1]) * Math.cos((location[0] * Math.PI) / 180);
+    return {location, degrees: (Math.atan2(east, after[0] - before[0]) * 180) / Math.PI};
+}
+
+function createDirectionArrow(degrees: number, color: string) {
+    const element = createStayMarker("mdi:arrow-up", 12, color);
+    // The engines position markers through the outer element's transform, so the icon inside turns instead.
+    (element.firstElementChild as HTMLElement).style.transform = `rotate(${degrees}deg)`;
+    return element;
 }
 
 function createCurrentLocationDot() {

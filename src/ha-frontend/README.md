@@ -64,6 +64,7 @@ check them.
 | Several entities with their own colours, inactive at 0.8 opacity | #16 | `timeline-map.ts` |
 | `hide_unselected_on_map` | ba869e3 | `timeline-map.ts` |
 | Stay markers with zone icon on the path | cd2dca2 | `timeline-map.ts` |
+| Arrow halfway along each trip, pointing the way it went | #145 | `timeline-map.ts` |
 | Single entity's current location as a blue dot, `current_location_marker` | #46 | `timeline-map.ts` |
 | `show_zones`: all non-passive zones (HA: zones listed as entities, or `show_all`) | v2 | `timeline-map.ts` |
 | `map_height_px` | #28, #36 | card layout |
