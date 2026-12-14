@@ -41,3 +41,22 @@ test("retries a failed lookup after the others", async () => {
     expect(looked).toHaveLength(4);
     expect(looked.at(-1)).toBe(63);
 });
+
+test("names a stay near a place looked up before without asking again", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () => ({
+        ok: true, json: async () => ({features: [{properties: {geocoding: {name: "Bakery"}}}]}),
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const first = stay(71);
+    const nearby = stay(71.0003);
+    const queuedNearby = stay(71.0004);
+
+    resolveStaySegments([first], [], {}, "me@example.com", () => undefined);
+    resolveStaySegments([queuedNearby], [], {}, "me@example.com", () => undefined);
+    await vi.runAllTimersAsync();
+    resolveStaySegments([nearby], [], {}, "me@example.com", () => undefined);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect([first, queuedNearby, nearby].map((segment) => segment.placeName)).toEqual(["Bakery", "Bakery", "Bakery"]);
+});

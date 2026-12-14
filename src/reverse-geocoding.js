@@ -1,9 +1,12 @@
-import {sleep} from "./utils.js";
+import {haversineMeters, sleep} from "./utils.js";
 
 const UNKNOWN_LOCATION = "Unknown location";
 const LOADING_LOCATION = "Loading address...";
 const PERSISTENT_CACHE_KEY = "location_timeline_reverse_geocode_cache_v1";
-const MAX_PERSISTENT_CACHE_ENTRIES = 300;
+// A month of stays for a few people runs to several hundred places; entries keep only the address fields.
+const MAX_PERSISTENT_CACHE_ENTRIES = 2000;
+// Stays at one shop or park land a few meters apart from visit to visit.
+const SAME_PLACE_METERS = 50;
 
 // Attributes that only Places v2 puts on the main sensor. Places v3 moved all of them
 // to child sensors, leaving the main sensor with just coordinates.
@@ -27,29 +30,10 @@ let reverseGeocodingConfig = {
     request_interval_ms: 1000,
 };
 const queuedRequests = [];
-let queuedSegments = new WeakSet();
+const queuedSegments = new WeakSet();
 let queueRunning = false;
 let lastRequestAt = 0;
-let queueSession = 0;
 const persistentCache = loadPersistentCache();
-
-export function clearReverseGeocodingQueue() {
-    queueSession += 1;
-
-    const callbacks = new Set();
-    for (const request of queuedRequests) {
-        request.segment.placeName = UNKNOWN_LOCATION;
-        request.segment.reverseGeocoding = null;
-        callbacks.add(request.onUpdate);
-    }
-
-    queuedRequests.length = 0;
-    queuedSegments = new WeakSet();
-
-    for (const callback of callbacks) {
-        callback();
-    }
-}
 
 export function resolveStaySegments(segments, placeStates, placesChildStates, osmApiKey, onUpdate, previousSegments) {
     const intervals = buildPlaceIntervals(placeStates, placesChildStates);
@@ -72,10 +56,8 @@ export function resolveStaySegments(segments, placeStates, placesChildStates, os
         }
 
         const segmentKey = toPersistentCacheKey(segment);
-        const cached = persistentCache.get(segmentKey);
-        if (cached?.placeName === UNKNOWN_LOCATION) {
-            persistentCache.delete(segmentKey);
-        } else if (cached?.placeName) {
+        const cached = cachedPlaceNear(segment.center);
+        if (cached) {
             applyNominatimResult(segment, cached.placeName, cached.reverseGeocoding);
             continue;
         }
@@ -109,27 +91,30 @@ function enqueueReverseLookup(segment, segmentKey, osmApiKey, onUpdate) {
 async function processQueue() {
     if (queueRunning) return;
     queueRunning = true;
-    const sessionAtStart = queueSession;
 
     try {
-        while (queuedRequests.length && sessionAtStart === queueSession) {
+        while (queuedRequests.length) {
+            const request = queuedRequests.pop();
+            const cached = cachedPlaceNear(request.segment.center);
+            if (cached) {
+                queuedSegments.delete(request.segment);
+                applyNominatimResult(request.segment, cached.placeName, cached.reverseGeocoding);
+                request.onUpdate();
+                continue;
+            }
+
             const waitMs = reverseGeocodingConfig.request_interval_ms - (Date.now() - lastRequestAt);
             if (waitMs > 0) await sleep(waitMs);
-
-            const request = queuedRequests.pop();
-            if (!request) continue;
             lastRequestAt = Date.now();
-            await resolveQueuedRequest(request, sessionAtStart);
+            await resolveQueuedRequest(request);
         }
     } finally {
         queueRunning = false;
     }
 }
 
-async function resolveQueuedRequest(request, sessionAtStart) {
-    if (!request) return;
+async function resolveQueuedRequest(request) {
     const {segment, segmentKey, osmApiKey, onUpdate, retriesLeft} = request;
-    if (sessionAtStart !== queueSession) return;
     let name = UNKNOWN_LOCATION;
     let result = null;
 
@@ -161,8 +146,6 @@ async function resolveQueuedRequest(request, sessionAtStart) {
             return;
         }
     }
-
-    if (sessionAtStart !== queueSession) return;
 
     queuedSegments.delete(segment);
     applyNominatimResult(segment, name, result);
@@ -260,6 +243,16 @@ function toPersistentCacheKey(segment) {
     return `${lat.toFixed(5)},${lon.toFixed(5)}`;
 }
 
+function cachedPlaceNear(center) {
+    const exact = persistentCache.get(toPersistentCacheKey({center}));
+    if (exact) return exact;
+    for (const [key, value] of persistentCache) {
+        const [lat, lon] = key.split(",").map(Number);
+        if (haversineMeters(center, {lat, lon}) <= SAME_PLACE_METERS) return value;
+    }
+    return null;
+}
+
 function loadPersistentCache() {
     try {
         const raw = localStorage.getItem(PERSISTENT_CACHE_KEY);
@@ -268,7 +261,10 @@ function loadPersistentCache() {
         if (!Array.isArray(parsed)) return new Map();
         // Drop entries cached before raw Places v3 display-options strings were rejected,
         // otherwise those names keep being served from the cache forever.
-        return new Map(parsed.filter(([, value]) => !looksLikeRawDisplayOptions(value?.placeName || "")));
+        return new Map(parsed
+            .filter(([, value]) => value?.placeName && value.placeName !== UNKNOWN_LOCATION
+                && !looksLikeRawDisplayOptions(value.placeName))
+            .map(([key, value]) => [key, {placeName: value.placeName, reverseGeocoding: addressOnly(value.reverseGeocoding)}]));
     } catch {
         return new Map();
     }
@@ -276,7 +272,7 @@ function loadPersistentCache() {
 
 function setPersistentCache(key, placeName, reverseGeocoding) {
     if (!key) return;
-    persistentCache.set(key, {placeName, reverseGeocoding});
+    persistentCache.set(key, {placeName, reverseGeocoding: addressOnly(reverseGeocoding)});
 
     while (persistentCache.size > MAX_PERSISTENT_CACHE_ENTRIES) {
         const firstKey = persistentCache.keys().next().value;
@@ -289,6 +285,12 @@ function setPersistentCache(key, placeName, reverseGeocoding) {
     } catch {
         // ignore storage errors
     }
+}
+
+// Nominatim's full answer is ~1 kB; only its address fields are read back.
+function addressOnly(reverseGeocoding) {
+    const geocoding = reverseGeocoding?.features?.[0]?.properties?.geocoding;
+    return geocoding ? {features: [{properties: {geocoding}}]} : null;
 }
 
 export function clearPersistentCache() {
