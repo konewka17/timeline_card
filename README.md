@@ -86,6 +86,17 @@ When multiple entities are configured, the card renders all tracks on the map an
 
 In a [panel view](https://www.home-assistant.io/dashboards/panel/), the map fills the view and the timeline floats over it, as in Home Assistant's own map card: at the side on wide screens, at the bottom on narrow ones. On narrow screens, or with `collapsed` set, the collapse button folds the timeline down to its date controls.
 
+## Several days
+
+With `days` above 1 the card shows that many days ending on the selected date: every day's tracks on the map, and the stops grouped under a header per day. It opens on today, so `days: 7` reads as the last week and `days: 2` covers the last 24 hours. Each day loads separately, and a 30-day range waits for all of them before it draws.
+
+```yaml
+type: custom:location-timeline-card
+days: 7
+entities:
+    - person.alice
+```
+
 ## Configuration options
 
 The options follow the sections of the visual editor.
@@ -100,6 +111,7 @@ The options follow the sections of the visual editor.
 | `map_height_px`             | number  | `200`        | Height of the map area in pixels. Not used in a panel view.                                                                                                             |
 | `default_zoom`              | number  | `14`         | Maximum zoom level when the map fits itself to a stay or a short track (1–20). Higher is closer.                                                                        |
 | `default_fit`               | string  | `"current_location"`| Initial map fit when viewing today: `current_location` zooms to the current location, `path` fits the full path. Other days always fit the path.                        |
+| `days`                      | number  | `1`          | Number of days shown at once, ending on the selected date. The arrows move a whole range; the timeline gets a header per day. See [Several days](#several-days). |
 | `hide_current_location`     | boolean | `false`      | Hide the current location when viewing today.                                                                                                                           |
 | `hide_unselected_on_map`    | boolean | `false`      | Fully hide non-selected entities' tracks/markers on the map instead of dimming them. Only the selected entity is shown.                                                 |
 | `show_zones`                | boolean | `false`      | Draw all (non-passive) zones on the map, as HA's map card does.                                                                                                         |

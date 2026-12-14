@@ -203,6 +203,12 @@ ha-card {
     padding: 8px 0;
 }
 
+.day-header {
+    padding: 12px 16px 0;
+    color: var(--secondary-text-color);
+    font-weight: 500;
+}
+
 .spine {
     position: absolute;
     top: 0;

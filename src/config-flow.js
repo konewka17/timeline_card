@@ -157,6 +157,7 @@ const schema = (hass, defaults) =>
                             {name: "stay_radius_m", selector: {number: {min: 1, step: 1, mode: "box"}}},
                             {name: "min_stay_minutes", selector: {number: {min: 1, step: 1, mode: "box"}}},
                             {name: "max_reasonable_speed_kmh", selector: {number: {min: 0, step: 1, mode: "box"}}},
+                            {name: "days", selector: {number: {min: 1, max: 31, step: 1, mode: "box"}}},
                         ],
                     },
                 ],

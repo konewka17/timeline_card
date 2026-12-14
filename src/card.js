@@ -3,7 +3,7 @@ import {getSegmentedTracks, historyEntityIds, segmentTracks} from "./segmentatio
 import {subscribeHistoryStatesTimeWindow} from "./ha-frontend/src/data/history";
 import {deepEqual} from "./ha-frontend/src/common/util/deep-equal";
 import {
-    escapeHtml, formatDate, formatErrorMessage, getTrackColor, isToday, startOfDay, today,
+    escapeHtml, formatDate, formatDateRange, formatErrorMessage, getTrackColor, isToday, startOfDay, today,
 } from "./utils.js";
 import "./ha-extensions/timeline-map.ts";
 import {clearPersistentCache, clearReverseGeocodingQueue} from "./reverse-geocoding.js";
@@ -17,6 +17,7 @@ const DEFAULT_CONFIG = {
     stay_radius_m: 75,
     min_stay_minutes: 10,
     max_reasonable_speed_kmh: 300,
+    days: 1,
     theme_mode: "auto",
     map_height_px: 200,
     default_zoom: 14,
@@ -79,7 +80,7 @@ class TimelineCard extends HTMLElement {
         this._renderEntitySelector(true);
         this._applyMapHeight();
         if (this._hass) {
-            this._ensureDay(this._selectedDate);
+            this._ensureRange();
         }
         this._render();
     }
@@ -88,9 +89,8 @@ class TimelineCard extends HTMLElement {
     set hass(hass) {
         this._hass = hass;
         this._renderEntitySelector();
-        const dateKey = formatDate(this._selectedDate);
-        if (!this._cache.has(dateKey)) {
-            this._ensureDay(this._selectedDate);
+        if (this._rangeDates().some((date) => !this._cache.has(formatDate(date)))) {
+            this._ensureRange();
         }
         if (!this._rendered) {
             this._render();
@@ -223,10 +223,10 @@ class TimelineCard extends HTMLElement {
         }
 
         const next = new Date(this._selectedDate);
-        next.setDate(next.getDate() + direction);
-        this._selectedDate = startOfDay(next);
+        next.setDate(next.getDate() + direction * this._rangeDates().length);
+        this._selectedDate = startOfDay(next > today ? today : next);
         this._resetMapFitMode();
-        this._ensureDay(this._selectedDate).then(() => this._render());
+        this._ensureRange().then(() => this._render());
     }
 
     _resetMapFitMode() {
@@ -257,7 +257,7 @@ class TimelineCard extends HTMLElement {
             this._liveTimeout = null;
             const tracks = segmentTracks(history, day, this._config, this._hass, () => this._render(true), this._cache.get(key)?.tracks,);
             this._cache.set(key, {loading: false, tracks, error: null});
-            if (formatDate(this._selectedDate) === key) this._render(live);
+            if (this._rangeDates().some((date) => formatDate(date) === key)) this._render(live);
         };
 
         const subscription = subscribeHistoryStatesTimeWindow(this._hass, (combinedHistory) => {
@@ -296,12 +296,11 @@ class TimelineCard extends HTMLElement {
         if (!this.shadowRoot) return;
         this._ensureBaseLayout();
 
-        const dateKey = formatDate(this._selectedDate);
-        const dayData = this._cache.get(dateKey) || {
+        const dayData = this._getCurrentDayData() || {
             loading: false, tracks: null, error: null,
         };
 
-        this.shadowRoot.getElementById("timeline-date").textContent = formatDate(this._selectedDate, this._hass?.locale,);
+        this.shadowRoot.getElementById("timeline-date").textContent = formatDateRange(this._rangeDates()[0], this._selectedDate, this._hass?.locale);
 
         this.shadowRoot
             .querySelector("[data-action='next']")
@@ -618,8 +617,34 @@ class TimelineCard extends HTMLElement {
         requestAnimationFrame(() => this._drawMapPaths());
     }
 
+    // The range ends on the selected date; with `days: 1` it is that date alone.
+    _rangeDates() {
+        return Array.from({length: Math.max(1, Math.trunc(this._config.days) || 1)}, (_, offset) => {
+            const date = new Date(this._selectedDate);
+            date.setDate(date.getDate() - offset);
+            return startOfDay(date);
+        }).reverse();
+    }
+
+    _ensureRange() {
+        return Promise.all(this._rangeDates().map((date) => this._ensureDay(date)));
+    }
+
     _getCurrentDayData() {
-        return this._cache.get(formatDate(this._selectedDate));
+        const days = this._rangeDates().map((date) => this._cache.get(formatDate(date)));
+        if (days.length === 1) return days[0];
+        if (days.some((day) => !day || day.loading)) return {loading: true, tracks: null, error: null};
+        const error = days.find((day) => day.error)?.error;
+        if (error) return {loading: false, tracks: null, error};
+        return {
+            loading: false, error: null, tracks: this._config.entities.map((_, index) => {
+                const dayTracks = days.map((day) => day.tracks[index]).filter(Boolean);
+                return {
+                    ...dayTracks.at(-1), segments: dayTracks.flatMap((track) => track.segments),
+                    points: dayTracks.flatMap((track) => track.points),
+                };
+            }),
+        };
     }
 
     _getCurrentTrackDayData(dayData = this._getCurrentDayData()) {
@@ -731,7 +756,7 @@ class TimelineCard extends HTMLElement {
             if (event.target.id !== "timeline-date-picker") return;
             this._selectedDate = startOfDay(new Date(`${event.detail.value}T00:00:00`));
             this._resetMapFitMode();
-            this._ensureDay(this._selectedDate).then(() => this._render());
+            this._ensureRange().then(() => this._render());
         });
 
         this.shadowRoot.addEventListener("mouseover", (e) => this._onSegmentEvent(e, (idx) => this._handleSegmentHoverStart(idx)),);

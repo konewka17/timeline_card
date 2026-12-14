@@ -16,6 +16,16 @@ export function formatDate(date, locale = null) {
     return `${y}-${m}-${d}`;
 }
 
+export function formatDateRange(start, end, locale = null) {
+    if (start.getTime() === end.getTime()) return formatDate(end, locale);
+    if (locale) {
+        try {
+            return new Intl.DateTimeFormat(locale.language, {month: "short", day: "numeric"}).formatRange(start, end);
+        } catch {}
+    }
+    return `${formatDate(start)} – ${formatDate(end)}`;
+}
+
 export function today() {
     return startOfDay(new Date());
 }
