@@ -120,7 +120,7 @@ The options follow the sections of the visual editor.
 | `stay_radius_m`             | number  | `75`         | Radius (meters) used to detect a stay.                                                                                                                                  |
 | `min_stay_minutes`          | number  | `10`         | Minimum duration (minutes) required to qualify as a stay.                                                                                                               |
 | `max_reasonable_speed_kmh`  | number  | `300`        | Maximum plausible apparent speed (km/h) between GPS points. Removes one-point GPS jumps when the direct path around that point is within the limit. Set `0` to disable. |
-| `max_gps_accuracy_m`        | number  | `100`        | Ignore GPS points whose reported accuracy (`gps_accuracy`, meters) is worse than this. A phone indoors or in a parking structure reports points hundreds of meters off, which split or hide stops. Set `0` to keep every point. |
+| `max_gps_accuracy_m`        | number  | `0`          | Ignore GPS points whose reported accuracy (`gps_accuracy`, meters) is worse than this. A phone indoors or in a parking structure reports points hundreds of meters off, which split or hide stops; `100` or `200` is a good starting point. `0` keeps every point. |
 
 ## Per-entity options
 

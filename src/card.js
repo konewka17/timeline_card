@@ -17,7 +17,7 @@ const DEFAULT_CONFIG = {
     stay_radius_m: 75,
     min_stay_minutes: 10,
     max_reasonable_speed_kmh: 300,
-    max_gps_accuracy_m: 100,
+    max_gps_accuracy_m: 0,
     theme_mode: "auto",
     map_height_px: 200,
     default_zoom: 14,
