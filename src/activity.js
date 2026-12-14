@@ -67,7 +67,7 @@ export function resolveActivities(segments, activityStates, date, activityIconMa
                 type: "move", start, end, durationMs: end - start, distanceM: distance, points: groupPoints,
             };
 
-            const actName = group.name && group.name !== "unknown" ? group.name : null;
+            const actName = checkedActivity(group.name && group.name !== "unknown" ? group.name : null, distance, end - start);
             if (actName) {
                 newSegment.activityName = actName;
                 newSegment.activityIcon = activityIconMap[actName] ?? zones.find((zone) => zone.id === actName.toLowerCase() || zone.name.toLowerCase() === actName.toLowerCase(),)?.icon;
@@ -80,6 +80,14 @@ export function resolveActivities(segments, activityStates, date, activityIconMa
 
         return splitSegments.length > 0 ? splitSegments : [segment];
     });
+}
+
+// Phones often miss the switch into or out of a car: a 20 km "Walking" trip, or "Driving" while strolling home.
+function checkedActivity(name, distanceM, durationMs) {
+    const kmh = durationMs > 0 ? distanceM / 1000 / (durationMs / 3600000) : 0;
+    if (kmh > 15 && name !== "Driving" && name !== "Bike") return "Driving";
+    if (name === "Driving" && kmh < 6) return null;
+    return name;
 }
 
 function buildActivityIntervals(activityStates, date) {
